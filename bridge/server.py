@@ -18,9 +18,14 @@ from typing import Any
 import httpx
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
-from bridge.audio import pcm16_rms, pcm16_to_wav, ulaw_to_pcm16
-from bridge.clients import generate_reply, synthesize_ulaw, transcribe_audio
-from bridge.prompts import build_greeting, build_voice_system_prompt
+try:
+    from bridge.audio import pcm16_rms, pcm16_to_wav, ulaw_to_pcm16
+    from bridge.clients import generate_reply, synthesize_ulaw, transcribe_audio
+    from bridge.prompts import build_greeting, build_voice_system_prompt
+except ModuleNotFoundError:
+    from audio import pcm16_rms, pcm16_to_wav, ulaw_to_pcm16
+    from clients import generate_reply, synthesize_ulaw, transcribe_audio
+    from prompts import build_greeting, build_voice_system_prompt
 
 logging.basicConfig(level=getattr(logging, os.getenv("LOG_LEVEL", "INFO").upper(), logging.INFO))
 logger = logging.getLogger("topclues.bridge")
@@ -47,6 +52,8 @@ def _load_config() -> dict[str, str]:
 
 @app.get("/")
 @app.get("/health")
+@app.get("/bridge")
+@app.get("/bridge/health")
 async def health() -> dict[str, Any]:
     cfg = _load_config()
     return {
@@ -284,6 +291,7 @@ class CallSession:
 
 
 @app.websocket("/media-stream")
+@app.websocket("/bridge/media-stream")
 async def media_stream(websocket: WebSocket) -> None:
     await websocket.accept()
     cfg = _load_config()

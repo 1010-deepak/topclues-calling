@@ -21,7 +21,7 @@ Complete list of credentials required for the **Meta/Facebook Lead → Google Sh
 | 9 | `TWILIO_PHONE_NUMBER` | Required | Twilio Console → Phone Numbers |
 | 10 | `ELEVENLABS_API_KEY` | Required | ElevenLabs Dashboard → API Keys |
 | 11 | `ELEVENLABS_VOICE_ID` | Required | ElevenLabs Dashboard → Voices |
-| 12 | `VOICE_STREAM_WSS_URL` | Required (live calls) | Your deployed `bridge/` service URL (`wss://.../media-stream`) |
+| 12 | `VOICE_STREAM_WSS_URL` | Required (live calls) | Vercel bridge service `wss://<domain>/bridge/media-stream` (or container URL `wss://.../media-stream`) |
 | 13 | `APP_BASE_URL` | Required (callbacks) | Your Vercel production URL |
 | 14 | `BRIDGE_SHARED_SECRET` | Recommended | Generate any long random string |
 | 15 | `CRON_SECRET` | Recommended | Generate any long random string |

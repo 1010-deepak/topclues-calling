@@ -32,7 +32,7 @@ Mobile-responsive interactive dashboard served by the FastAPI app:
 - `GET|POST /webhooks/meta-leads`, `POST /webhooks/elevenlabs-post-call`, `GET|POST /api/cron/process-retries`, `GET /api/leads`, `GET /api/leads/pending`, and MCP endpoint `/mcp` (8 tools).
 
 ## AI Voice Agent Knowledge
-The calling agent's plans, pricing, terms, company facts, achievements and compliance rules are sourced from [`TOPCLUES_KNOWLEDGE_BASE.md`](./TOPCLUES_KNOWLEDGE_BASE.md) and injected at runtime from `topclues_knowledge.py` into both `app/prompts.py` and `bridge/prompts.py`. Update `topclues_knowledge.py` to change what the voice agent says; keep the markdown in sync for human reference.
+The calling agent's plans, pricing, terms, company facts, achievements and compliance rules are sourced from [`TOPCLUES_KNOWLEDGE_BASE.md`](./TOPCLUES_KNOWLEDGE_BASE.md) and injected at runtime from `bridge/topclues_knowledge.py` (root `topclues_knowledge.py` re-exports it for compatibility) into both `app/prompts.py` and `bridge/prompts.py`. Update `bridge/topclues_knowledge.py` to change what the voice agent says; keep the markdown in sync for human reference.
 
 ## Google Sheet Schema (Primary Flow)
 Columns: `Timestamp | Name | Phone | Interest | Status | WA_Sent_At | Call_Duration_Sec | Intent | AI_Remark | Recording_URL`
@@ -58,11 +58,11 @@ Copy `.env.example` → `.env` and fill the keys. The app boots and all tests pa
 ## Deploying to Vercel
 
 ### What `vercel.json` does
-`vercel.json` is the single deployment contract Vercel reads at the repo root:
-- **`functions["api/index.py"]`** — deploys the FastAPI ASGI app (`api/index.py` → `app/main.py`) on the Python runtime with `maxDuration: 60` (seconds) and `memory: 1024` MB.
-- **`regions: ["bom1"]`** — runs functions in Mumbai for lower latency to India users, Fast2SMS, Twilio India, and Google Sheets.
-- **`rewrites`** — sends every path (`/`, `/dashboard`, `/api/*`, `/webhooks/*`, `/mcp`) to the single FastAPI function.
-- **`headers`** — adds basic security headers; `/dashboard` is `no-store` + `X-Frame-Options: DENY`.
+`vercel.json` deploys the repo as **one Vercel project with two services** (Vercel Services; supported on all plans in beta):
+- **`services.app`** (`root: "."`, `framework: "fastapi"`) — the FastAPI API/control panel (`api/index.py` → `app/main.py`), `"functions": { "api/index.py": { maxDuration: 60, memory: 1024 } }`.
+- **`services.bridge`** (`root: "bridge"`, `framework: "fastapi"`) — the Twilio Media Streams WebSocket bridge (`bridge/server.py`), built from `bridge/requirements.txt` with `maxDuration: 60` / `memory: 1024`.
+- **`rewrites`** — first `/bridge` and `/bridge/(.*)` route to the `bridge` service; the catch-all `/(.*)` routes everything else (`/`, `/dashboard`, `/api/*`, `/webhooks/*`, `/mcp`) to the `app` service. Rewrites preserve the path prefix, so the bridge also serves `/bridge/health` and `/bridge/media-stream`.
+- **`headers`** — basic security headers project-wide; `/dashboard` is `no-store` + `X-Frame-Options: DENY`.
 - **`crons`** — daily Hobby-safe schedules for `/api/cron/poll-new-leads` and `/api/cron/process-retries` (04:00 UTC = 09:30 IST). Use Apps Script `onChange` or an external scheduler for 1-minute polling.
 
 ```powershell
@@ -71,6 +71,10 @@ vercel login
 vercel link
 vercel --prod
 ```
+Verify after deploy:
+- App: `https://<domain>/health`, `https://<domain>/dashboard`, `https://<domain>/api/dashboard/summary`
+- Bridge: `https://<domain>/bridge/health`
+- Bridge WebSocket for Twilio: `wss://<domain>/bridge/media-stream` → set as `VOICE_STREAM_WSS_URL`.
 
 ### Multi-tenant model: one Vercel project per client
 This repo is **single-tenant per deployment**. To serve multiple clients, keep this one GitHub repo and create **one Vercel project per client** (e.g. `topclues-calling-acme-clinic`), each with its own environment variables and Google Sheet. No app code changes are needed.
@@ -87,15 +91,18 @@ Per-client values to keep separate:
 - `GOOGLE_SHEET_ID` + `GOOGLE_SERVICE_ACCOUNT` (each client can have their own Sheet or tab).
 - `APP_BASE_URL` (used for Twilio status callback and bridge callback).
 - `FAST2SMS_API_KEY` / `FAST2SMS_TEMPLATE_ID`, `TWILIO_*`, `GEMINI_API_KEY`, `ELEVENLABS_*`, `CRON_SECRET`, `DASHBOARD_TOKEN`.
-- The audio bridge is shared code but can be deployed once per client (`VOICE_STREAM_WSS_URL`); set `BRIDGE_SHARED_SECRET` identically on that bridge and the Vercel project.
+- `VOICE_STREAM_WSS_URL` — for the built-in Vercel bridge service use `wss://<client-domain>/bridge/media-stream`; set `BRIDGE_SHARED_SECRET` in the client's Vercel project.
 
 After each deploy, set the client's Fast2SMS webhook to `https://<client-domain>/api/fast2sms-webhook`; the Twilio status callback is auto-passed as `https://<client-domain>/api/call-status` when `APP_BASE_URL` is set. Dashboard: `https://<client-domain>/dashboard`.
 
-### Deploy the Audio Bridge (required for live calls)
+### Audio Bridge: Vercel service vs. long-lived container
+The `bridge` service deploys with the Vercel project and is reachable at `/bridge/health` and `wss://<domain>/bridge/media-stream`. Vercel WebSocket connections follow the function duration limit (currently `maxDuration: 60`; raise it per plan if needed), so calls longer than the limit may disconnect.
+
+For production calls that may exceed the function limit, deploy the same `bridge/` code as a long-lived container instead:
 ```powershell
 gcloud run deploy topclues-voice-bridge --source . --dockerfile bridge/Dockerfile --region asia-south1 --allow-unauthenticated
 ```
-Or deploy `bridge/` on Render/Fly.io using `bridge/Dockerfile`. Set env vars: `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `APP_BASE_URL`, `BRIDGE_SHARED_SECRET`. Then set Vercel `VOICE_STREAM_WSS_URL=wss://<bridge-host>/media-stream`.
+Or deploy `bridge/` on Render/Fly.io using `bridge/Dockerfile`. Set env vars: `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `APP_BASE_URL`, `BRIDGE_SHARED_SECRET`. Then set Vercel `VOICE_STREAM_WSS_URL=wss://<bridge-host>/media-stream` (container) or `wss://<domain>/bridge/media-stream` (Vercel service).
 
 ## MCP Server (Legacy Dashboard)
 Remote endpoint: `https://<app>.vercel.app/mcp` (Bearer `MCP_AUTH_TOKEN`). Local stdio: `python -m mcp_server.server --transport stdio`.

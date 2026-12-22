@@ -1,18 +1,45 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "version": 2,
-  "regions": ["bom1"],
-  "functions": {
-    "api/index.py": {
-      "runtime": "@vercel/python@4.3.0",
-      "maxDuration": 60,
-      "memory": 1024
+  "services": {
+    "app": {
+      "root": ".",
+      "framework": "fastapi",
+      "functions": {
+        "api/index.py": {
+          "maxDuration": 60,
+          "memory": 1024
+        }
+      }
+    },
+    "bridge": {
+      "root": "bridge",
+      "framework": "fastapi",
+      "functions": {
+        "**/*.py": {
+          "maxDuration": 60,
+          "memory": 1024
+        }
+      }
     }
   },
   "rewrites": [
     {
+      "source": "/bridge",
+      "destination": {
+        "service": "bridge"
+      }
+    },
+    {
+      "source": "/bridge/(.*)",
+      "destination": {
+        "service": "bridge"
+      }
+    },
+    {
       "source": "/(.*)",
-      "destination": "/api/index.py"
+      "destination": {
+        "service": "app"
+      }
     }
   ],
   "headers": [
