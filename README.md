@@ -56,15 +56,40 @@ Copy `.env.example` → `.env` and fill the keys. The app boots and all tests pa
 - **App/Security:** `APP_BASE_URL`, `CRON_SECRET`, `BRIDGE_SHARED_SECRET`, `DASHBOARD_TOKEN` (optional dashboard API protection), `MCP_AUTH_TOKEN`
 
 ## Deploying to Vercel
+
+### What `vercel.json` does
+`vercel.json` is the single deployment contract Vercel reads at the repo root:
+- **`functions["api/index.py"]`** — deploys the FastAPI ASGI app (`api/index.py` → `app/main.py`) on the Python runtime with `maxDuration: 60` (seconds) and `memory: 1024` MB.
+- **`regions: ["bom1"]`** — runs functions in Mumbai for lower latency to India users, Fast2SMS, Twilio India, and Google Sheets.
+- **`rewrites`** — sends every path (`/`, `/dashboard`, `/api/*`, `/webhooks/*`, `/mcp`) to the single FastAPI function.
+- **`headers`** — adds basic security headers; `/dashboard` is `no-store` + `X-Frame-Options: DENY`.
+- **`crons`** — daily Hobby-safe schedules for `/api/cron/poll-new-leads` and `/api/cron/process-retries` (04:00 UTC = 09:30 IST). Use Apps Script `onChange` or an external scheduler for 1-minute polling.
+
 ```powershell
 npm i -g vercel
+vercel login
+vercel link
 vercel --prod
 ```
-1. Add the environment variables above in **Vercel Project → Settings → Environment Variables** (`GOOGLE_SERVICE_ACCOUNT_JSON` should be the raw JSON contents).
-2. `api/index.py` is the ASGI entrypoint; `vercel.json` routes all requests to it and schedules daily crons for `/api/cron/poll-new-leads` and `/api/cron/process-retries`.
-3. After deploy, set:
-   - Fast2SMS webhook URL → `https://<app>.vercel.app/api/fast2sms-webhook`
-   - Twilio status callback → automatically passed as `https://<app>.vercel.app/api/call-status` when `APP_BASE_URL` is set.
+
+### Multi-tenant model: one Vercel project per client
+This repo is **single-tenant per deployment**. To serve multiple clients, keep this one GitHub repo and create **one Vercel project per client** (e.g. `topclues-calling-acme-clinic`), each with its own environment variables and Google Sheet. No app code changes are needed.
+
+```powershell
+# Run from the repo root for each new client
+vercel link --project topclues-calling-<client>
+vercel env add GOOGLE_SHEET_ID production          # repeat for every key in .env.example
+vercel env add APP_BASE_URL production             # https://topclues-calling-<client>.vercel.app
+vercel --prod
+```
+
+Per-client values to keep separate:
+- `GOOGLE_SHEET_ID` + `GOOGLE_SERVICE_ACCOUNT` (each client can have their own Sheet or tab).
+- `APP_BASE_URL` (used for Twilio status callback and bridge callback).
+- `FAST2SMS_API_KEY` / `FAST2SMS_TEMPLATE_ID`, `TWILIO_*`, `GEMINI_API_KEY`, `ELEVENLABS_*`, `CRON_SECRET`, `DASHBOARD_TOKEN`.
+- The audio bridge is shared code but can be deployed once per client (`VOICE_STREAM_WSS_URL`); set `BRIDGE_SHARED_SECRET` identically on that bridge and the Vercel project.
+
+After each deploy, set the client's Fast2SMS webhook to `https://<client-domain>/api/fast2sms-webhook`; the Twilio status callback is auto-passed as `https://<client-domain>/api/call-status` when `APP_BASE_URL` is set. Dashboard: `https://<client-domain>/dashboard`.
 
 ### Deploy the Audio Bridge (required for live calls)
 ```powershell

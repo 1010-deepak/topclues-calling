@@ -4,7 +4,7 @@ Generated from [ai_voice_whatsapp_automation_agent_blueprint.md](./ai_voice_what
 
 > **Target architecture:** Meta Lead Form → Google Sheets → Fast2SMS WhatsApp template with **`Request Call Back`** button → Fast2SMS inbound webhook → Twilio outbound call + bidirectional Media Stream (`STT ↔ Gemini 2.5 Flash ↔ ElevenLabs Flash v2.5`) → Gemini post-call JSON remark → Google Sheets write-back.
 >
-> **Status:** The Fast2SMS/Twilio/Gemini implementation is complete in code and unit-tested (24 tests passing) and deployed to Vercel. Remaining unchecked items are external account provisioning, credential/env-var setup, audio-bridge hosting, and live end-to-end verification. The earlier Meta Lead Ads → ElevenLabs ConvAI + Wati stack remains in the codebase for compatibility but is not the focus of this list.
+> **Status:** The Fast2SMS/Twilio/Gemini implementation is complete in code and unit-tested (28 tests passing) and deployed to Vercel. Remaining unchecked items are external account provisioning, credential/env-var setup, audio-bridge hosting, and live end-to-end verification. The earlier Meta Lead Ads → ElevenLabs ConvAI + Wati stack remains in the codebase for compatibility but is not the focus of this list.
 
 ---
 
