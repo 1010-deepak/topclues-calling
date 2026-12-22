@@ -46,6 +46,7 @@ def _load_config() -> dict[str, str]:
         "elevenlabs_voice_id": os.getenv("ELEVENLABS_VOICE_ID", ""),
         "elevenlabs_tts_model": os.getenv("ELEVENLABS_TTS_MODEL", "eleven_flash_v2_5"),
         "app_base_url": os.getenv("APP_BASE_URL", "").rstrip("/"),
+        "app_internal_url": os.getenv("APP_INTERNAL_URL", "").rstrip("/"),
         "bridge_shared_secret": os.getenv("BRIDGE_SHARED_SECRET", ""),
     }
 
@@ -61,7 +62,8 @@ async def health() -> dict[str, Any]:
         "service": "topclues-voice-bridge",
         "gemini_configured": bool(cfg["gemini_api_key"]),
         "elevenlabs_configured": bool(cfg["elevenlabs_api_key"] and cfg["elevenlabs_voice_id"]),
-        "post_call_callback_configured": bool(cfg["app_base_url"]),
+        "post_call_callback_configured": bool(cfg["app_internal_url"] or cfg["app_base_url"]),
+        "app_binding_configured": bool(cfg["app_internal_url"]),
     }
 
 
@@ -262,9 +264,11 @@ class CallSession:
         if not duration_secs and self.total_audio_ms:
             duration_secs = self.total_audio_ms // 1000
 
-        base_url = self.cfg["app_base_url"]
+        base_url = self.cfg["app_internal_url"] or self.cfg["app_base_url"]
         if not base_url or not self.lead_phone:
-            logger.info("Call finished without post-call callback (APP_BASE_URL/lead_phone missing).")
+            logger.info(
+                "Call finished without post-call callback (APP_INTERNAL_URL/APP_BASE_URL or lead_phone missing)."
+            )
             return
         if not self.transcript_lines:
             logger.info("No transcript captured; skipping post-call callback.")

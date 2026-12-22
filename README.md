@@ -60,7 +60,7 @@ Copy `.env.example` → `.env` and fill the keys. The app boots and all tests pa
 ### What `vercel.json` does
 `vercel.json` deploys the repo as **one Vercel project with two services** (Vercel Services; supported on all plans in beta):
 - **`services.app`** (`root: "."`, `framework: "fastapi"`) — the FastAPI API/control panel (`api/index.py` → `app/main.py`), `"functions": { "api/index.py": { maxDuration: 60, memory: 1024 } }`.
-- **`services.bridge`** (`root: "bridge"`, `framework: "fastapi"`) — the Twilio Media Streams WebSocket bridge (`bridge/server.py`), built from `bridge/requirements.txt` with `maxDuration: 60` / `memory: 1024`.
+- **`services.bridge`** (`root: "bridge"`, `framework: "fastapi"`) — the Twilio Media Streams WebSocket bridge (`bridge/server.py`), built from `bridge/requirements.txt` with `maxDuration: 60` / `memory: 1024`. It declares a service binding to `app` that injects `APP_INTERNAL_URL`; the bridge posts post-call transcripts to that bound URL first, falling back to `APP_BASE_URL` for container deployments. Do not set `APP_INTERNAL_URL` yourself — Vercel injects it at runtime.
 - **`rewrites`** — first `/bridge` and `/bridge/(.*)` route to the `bridge` service; the catch-all `/(.*)` routes everything else (`/`, `/dashboard`, `/api/*`, `/webhooks/*`, `/mcp`) to the `app` service. Rewrites preserve the path prefix, so the bridge also serves `/bridge/health` and `/bridge/media-stream`.
 - **`headers`** — basic security headers project-wide; `/dashboard` is `no-store` + `X-Frame-Options: DENY`.
 - **`crons`** — daily Hobby-safe schedules for `/api/cron/poll-new-leads` and `/api/cron/process-retries` (04:00 UTC = 09:30 IST). Use Apps Script `onChange` or an external scheduler for 1-minute polling.
@@ -73,7 +73,7 @@ vercel --prod
 ```
 Verify after deploy:
 - App: `https://<domain>/health`, `https://<domain>/dashboard`, `https://<domain>/api/dashboard/summary`
-- Bridge: `https://<domain>/bridge/health`
+- Bridge: `https://<domain>/bridge/health` (expect `"app_binding_configured": true` when the binding is active)
 - Bridge WebSocket for Twilio: `wss://<domain>/bridge/media-stream` → set as `VOICE_STREAM_WSS_URL`.
 
 ### Multi-tenant model: one Vercel project per client
