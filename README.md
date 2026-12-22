@@ -28,9 +28,6 @@ Mobile-responsive interactive dashboard served by the FastAPI app:
 - Auto-refresh toggle (30s), manual refresh, optional protection via `DASHBOARD_TOKEN` (UI prompts for the Bearer token; stored in browser localStorage).
 - APIs: `GET /api/dashboard/summary`, `GET /api/dashboard/leads`, `GET /api/dashboard/failures`, `POST /api/dashboard/leads/{phone}/call`, `POST /api/dashboard/leads/{phone}/whatsapp`.
 
-### Legacy Flow (Meta Lead Ads → ElevenLabs ConvAI → Wati) — kept for compatibility
-- `GET|POST /webhooks/meta-leads`, `POST /webhooks/elevenlabs-post-call`, `GET|POST /api/cron/process-retries`, `GET /api/leads`, `GET /api/leads/pending`, and MCP endpoint `/mcp` (8 tools).
-
 ## AI Voice Agent Knowledge
 The calling agent's plans, pricing, terms, company facts, achievements and compliance rules are sourced from [`TOPCLUES_KNOWLEDGE_BASE.md`](./TOPCLUES_KNOWLEDGE_BASE.md) and injected at runtime from `bridge/topclues_knowledge.py` (root `topclues_knowledge.py` re-exports it for compatibility) into both `app/prompts.py` and `bridge/prompts.py`. Update `bridge/topclues_knowledge.py` to change what the voice agent says; keep the markdown in sync for human reference.
 
@@ -48,12 +45,12 @@ python -m venv .venv
 
 ## Environment Variables (`.env`)
 Copy `.env.example` → `.env` and fill the keys. The app boots and all tests pass with **empty keys**; services return `skipped_pending_credentials` until configured.
-- **Google Sheets:** `GOOGLE_SHEETS_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON` (or `GOOGLE_SERVICE_ACCOUNT_EMAIL` + `GOOGLE_PRIVATE_KEY`)
+- **Google Sheets:** `GOOGLE_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON` (or `GOOGLE_SERVICE_ACCOUNT_EMAIL` + `GOOGLE_PRIVATE_KEY`)
 - **Gemini:** `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-2.5-flash`
 - **Fast2SMS:** `FAST2SMS_API_KEY`, `FAST2SMS_TEMPLATE_ID`, optional `FAST2SMS_PHONE_NUMBER_ID`
 - **Twilio:** `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`, `VOICE_STREAM_WSS_URL`
 - **ElevenLabs:** `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_TTS_MODEL=eleven_flash_v2_5`
-- **App/Security:** `APP_BASE_URL`, `CRON_SECRET`, `BRIDGE_SHARED_SECRET`, `DASHBOARD_TOKEN` (optional dashboard API protection), `MCP_AUTH_TOKEN`
+- **App/Security:** `APP_BASE_URL`, `CRON_SECRET`, `BRIDGE_SHARED_SECRET`, `DASHBOARD_TOKEN` (optional dashboard API protection)
 
 ## Deploying to Vercel
 
@@ -61,9 +58,9 @@ Copy `.env.example` → `.env` and fill the keys. The app boots and all tests pa
 `vercel.json` deploys the repo as **one Vercel project with two services** (Vercel Services; supported on all plans in beta):
 - **`services.app`** (`root: "."`, `framework: "fastapi"`) — the FastAPI API/control panel (`api/index.py` → `app/main.py`), `"functions": { "api/index.py": { maxDuration: 60, memory: 1024 } }`.
 - **`services.bridge`** (`root: "bridge"`, `framework: "fastapi"`) — the Twilio Media Streams WebSocket bridge (`bridge/server.py`), built from `bridge/requirements.txt` with `maxDuration: 60` / `memory: 1024`. It declares a service binding to `app` that injects `APP_INTERNAL_URL`; the bridge posts post-call transcripts to that bound URL first, falling back to `APP_BASE_URL` for container deployments. Do not set `APP_INTERNAL_URL` yourself — Vercel injects it at runtime.
-- **`rewrites`** — first `/bridge` and `/bridge/(.*)` route to the `bridge` service; the catch-all `/(.*)` routes everything else (`/`, `/dashboard`, `/api/*`, `/webhooks/*`, `/mcp`) to the `app` service. Rewrites preserve the path prefix, so the bridge also serves `/bridge/health` and `/bridge/media-stream`.
+- **`rewrites`** — first `/bridge` and `/bridge/(.*)` route to the `bridge` service; the catch-all `/(.*)` routes everything else (`/`, `/dashboard`, `/api/*`) to the `app` service. Rewrites preserve the path prefix, so the bridge also serves `/bridge/health` and `/bridge/media-stream`.
 - **`headers`** — basic security headers project-wide; `/dashboard` is `no-store` + `X-Frame-Options: DENY`.
-- **`crons`** — daily Hobby-safe schedules for `/api/cron/poll-new-leads` and `/api/cron/process-retries` (04:00 UTC = 09:30 IST). Use Apps Script `onChange` or an external scheduler for 1-minute polling.
+- **`crons`** — daily Hobby-safe schedule for `/api/cron/poll-new-leads` (04:00 UTC = 09:30 IST). Use Apps Script `onChange` or an external scheduler for 1-minute polling.
 
 ```powershell
 npm i -g vercel
@@ -104,5 +101,3 @@ gcloud run deploy topclues-voice-bridge --source . --dockerfile bridge/Dockerfil
 ```
 Or deploy `bridge/` on Render/Fly.io using `bridge/Dockerfile`. Set env vars: `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `APP_BASE_URL`, `BRIDGE_SHARED_SECRET`. Then set Vercel `VOICE_STREAM_WSS_URL=wss://<bridge-host>/media-stream` (container) or `wss://<domain>/bridge/media-stream` (Vercel service).
 
-## MCP Server (Legacy Dashboard)
-Remote endpoint: `https://<app>.vercel.app/mcp` (Bearer `MCP_AUTH_TOKEN`). Local stdio: `python -m mcp_server.server --transport stdio`.

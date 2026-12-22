@@ -82,10 +82,6 @@
     {
       "path": "/api/cron/poll-new-leads",
       "schedule": "0 4 * * *"
-    },
-    {
-      "path": "/api/cron/process-retries",
-      "schedule": "0 4 * * *"
     }
   ]
 }

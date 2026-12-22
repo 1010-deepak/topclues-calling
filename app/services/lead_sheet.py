@@ -94,7 +94,7 @@ class LeadSheetService:
             return self._worksheet
 
         if not self.is_configured:
-            raise RuntimeError("Google Sheets credentials or GOOGLE_SHEETS_ID are not configured.")
+            raise RuntimeError("Google Sheets credentials or GOOGLE_SHEET_ID are not configured.")
 
         creds = self._build_credentials()
         client = gspread.authorize(creds)

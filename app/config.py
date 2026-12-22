@@ -20,7 +20,6 @@ class Settings(BaseSettings):
     app_env: str = "development"
     log_level: str = "INFO"
     cron_secret: str = ""
-    mcp_auth_token: str = ""
     dashboard_token: str = ""
     app_base_url: str = ""
     bridge_shared_secret: str = ""
@@ -30,7 +29,6 @@ class Settings(BaseSettings):
     calling_start_minute: int = 30
     calling_end_hour: int = 20
     calling_end_minute: int = 0
-    max_call_attempts: int = 3
 
     # Google Sheets
     google_sheet_id: str = ""
@@ -56,26 +54,10 @@ class Settings(BaseSettings):
     voice_stream_wss_url: str = ""
     twilio_validate_signature: bool = True
 
-    # Meta Lead Ads & Graph API (legacy stack)
-    meta_verify_token: str = "topclues-verify-token"
-    meta_app_secret: str = ""
-    meta_page_access_token: str = ""
-    meta_graph_api_version: str = "v21.0"
-
-    # ElevenLabs (Conversational AI legacy + Flash v2.5 TTS for voice bridge)
+    # ElevenLabs Flash v2.5 TTS (for voice bridge)
     elevenlabs_api_key: str = ""
-    elevenlabs_agent_id: str = ""
-    elevenlabs_agent_phone_number_id: str = ""
-    elevenlabs_webhook_secret: str = ""
     elevenlabs_voice_id: str = ""
     elevenlabs_tts_model: str = "eleven_flash_v2_5"
-
-    # Wati WhatsApp Business API (legacy stack)
-    wati_api_endpoint: str = ""
-    wati_api_token: str = ""
-    wati_broadcast_name: str = "ai_voice_followup"
-    whatsapp_template_qualified: str = "lead_qualified_followup"
-    whatsapp_template_callback: str = "lead_callback_confirmation"
 
     @property
     def has_sheet_credentials(self) -> bool:
@@ -99,12 +81,6 @@ class Settings(BaseSettings):
             "VOICE_STREAM_WSS_URL": self.voice_stream_wss_url,
             "ELEVENLABS_API_KEY": self.elevenlabs_api_key,
             "ELEVENLABS_VOICE_ID": self.elevenlabs_voice_id,
-            "META_APP_SECRET": self.meta_app_secret,
-            "META_PAGE_ACCESS_TOKEN": self.meta_page_access_token,
-            "ELEVENLABS_AGENT_ID": self.elevenlabs_agent_id,
-            "ELEVENLABS_AGENT_PHONE_NUMBER_ID": self.elevenlabs_agent_phone_number_id,
-            "WATI_API_ENDPOINT": self.wati_api_endpoint,
-            "WATI_API_TOKEN": self.wati_api_token,
         }
         missing = []
         for name, val in checks.items():

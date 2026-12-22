@@ -55,55 +55,6 @@ def normalize_indian_phone(raw_phone: str) -> str:
     return f"+91{digits}"
 
 
-def verify_meta_signature(payload_bytes: bytes, signature_header: str | None, app_secret: str) -> bool:
-    """Verify Meta X-Hub-Signature-256 HMAC-SHA256 header."""
-    if not app_secret:
-        # App secret not configured yet (pending credentials)
-        return True
-    if not signature_header or not signature_header.startswith("sha256="):
-        return False
-
-    expected = hmac.new(
-        app_secret.encode("utf-8"),
-        payload_bytes,
-        hashlib.sha256,
-    ).hexdigest()
-    received = signature_header.removeprefix("sha256=")
-    return hmac.compare_digest(expected, received)
-
-
-def verify_elevenlabs_signature(
-    payload_bytes: bytes,
-    signature_header: str | None,
-    webhook_secret: str,
-) -> bool:
-    """Verify ElevenLabs-Signature header (supports `t=...,v0=...` or raw hex HMAC)."""
-    if not webhook_secret:
-        return True
-    if not signature_header:
-        return False
-
-    # ElevenLabs format: "t=<timestamp>,v0=<hmac_sha256>"
-    if "v0=" in signature_header:
-        parts = dict(item.split("=", 1) for item in signature_header.split(",") if "=" in item)
-        timestamp = parts.get("t", "")
-        received_sig = parts.get("v0", "")
-        signed_payload = f"{timestamp}.".encode("utf-8") + payload_bytes
-        expected = hmac.new(
-            webhook_secret.encode("utf-8"),
-            signed_payload,
-            hashlib.sha256,
-        ).hexdigest()
-        return hmac.compare_digest(expected, received_sig)
-
-    expected = hmac.new(
-        webhook_secret.encode("utf-8"),
-        payload_bytes,
-        hashlib.sha256,
-    ).hexdigest()
-    return hmac.compare_digest(expected, signature_header)
-
-
 def verify_twilio_signature(
     url: str,
     params: dict[str, Any],

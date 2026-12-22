@@ -1,5 +1,3 @@
-import hashlib
-import hmac
 from datetime import datetime
 
 import pytest
@@ -8,8 +6,7 @@ from app.utils import (
     IST,
     is_within_calling_hours,
     normalize_indian_phone,
-    verify_elevenlabs_signature,
-    verify_meta_signature,
+    verify_twilio_signature,
 )
 
 
@@ -38,20 +35,6 @@ def test_ist_calling_hours_guard():
     assert is_within_calling_hours(datetime(2026, 12, 19, 20, 0, tzinfo=IST)) is False
 
 
-def test_verify_meta_signature():
-    secret = "test_secret"
-    body = b'{"hello":"world"}'
-    sig = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-    assert verify_meta_signature(body, sig, secret) is True
-    assert verify_meta_signature(body, "sha256=bad", secret) is False
-    assert verify_meta_signature(body, None, "") is True
-
-
-def test_verify_elevenlabs_signature():
-    secret = "el_secret"
-    body = b'{"type":"post_call_transcription"}'
-    ts = "1700000000"
-    digest = hmac.new(secret.encode(), f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
-    header = f"t={ts},v0={digest}"
-    assert verify_elevenlabs_signature(body, header, secret) is True
-    assert verify_elevenlabs_signature(body, "t=1700000000,v0=bad", secret) is False
+def test_verify_twilio_signature_empty_token_passes_through():
+    assert verify_twilio_signature("https://example.com/api/call-status", {}, None, "") is True
+    assert verify_twilio_signature("https://example.com/api/call-status", {}, None, "token") is False

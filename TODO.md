@@ -2,9 +2,9 @@
 
 Generated from [ai_voice_whatsapp_automation_agent_blueprint.md](./ai_voice_whatsapp_automation_agent_blueprint.md).
 
-> **Target architecture:** Meta Lead Form → Google Sheets → Fast2SMS WhatsApp template with **`Request Call Back`** button → Fast2SMS inbound webhook → Twilio outbound call + bidirectional Media Stream (`STT ↔ Gemini 2.5 Flash ↔ ElevenLabs Flash v2.5`) → Gemini post-call JSON remark → Google Sheets write-back.
+> **Target architecture:** Google Sheets / API lead → Fast2SMS WhatsApp template with **`Request Call Back`** button → Fast2SMS inbound webhook → Twilio outbound call + bidirectional Media Stream (`STT ↔ Gemini 2.5 Flash ↔ ElevenLabs Flash v2.5`) → Gemini post-call JSON remark → Google Sheets write-back.
 >
-> **Status:** The Fast2SMS/Twilio/Gemini implementation is complete in code and unit-tested (28 tests passing) and deployed to Vercel. Remaining unchecked items are external account provisioning, credential/env-var setup, audio-bridge hosting, and live end-to-end verification. The earlier Meta Lead Ads → ElevenLabs ConvAI + Wati stack remains in the codebase for compatibility but is not the focus of this list.
+> **Status:** The Fast2SMS/Twilio/Gemini/ElevenLabs/Google Sheets implementation is complete in code, unit-tested (17 tests passing), and deployed to Vercel as two services (`app` + `bridge`). Legacy Meta Lead Ads / ElevenLabs ConvAI / Wati / MCP code has been removed. Remaining unchecked items are external account provisioning, credential/env-var setup, and live end-to-end verification.
 
 ---
 
@@ -12,7 +12,7 @@ Generated from [ai_voice_whatsapp_automation_agent_blueprint.md](./ai_voice_what
 - [ ] **Google Cloud & Sheets**
   - [ ] Create Google Cloud Project and enable **Google Sheets API**.
   - [ ] Create Service Account, download the JSON key, and share the Sheet as **Editor** with the service account email.
-  - [ ] Set `GOOGLE_SHEETS_ID` and `GOOGLE_SERVICE_ACCOUNT_JSON` (or `GOOGLE_SERVICE_ACCOUNT_EMAIL` + `GOOGLE_PRIVATE_KEY`).
+  - [ ] Set `GOOGLE_SHEET_ID` and `GOOGLE_SERVICE_ACCOUNT_JSON` (or `GOOGLE_SERVICE_ACCOUNT_EMAIL` + `GOOGLE_PRIVATE_KEY`).
 - [ ] **Fast2SMS (WhatsApp API)**
   - [ ] Connect WhatsApp number via Facebook Login in Fast2SMS.
   - [ ] Submit and get approved the **Marketing template** containing the `Request Call Back` Quick Reply button.
@@ -32,10 +32,10 @@ Generated from [ai_voice_whatsapp_automation_agent_blueprint.md](./ai_voice_what
 ---
 
 ## Phase 2: Project Scaffolding & Vercel Configuration
-- [x] Initialize Python project (`requirements.txt`, `requirements-dev.txt`) with FastAPI, `uvicorn`, `gspread`, `httpx`, `pydantic-settings`, `mcp`, and `tzdata`.
-- [x] Create Vercel ASGI entrypoint (`api/index.py`) and `vercel.json` (catch-all route to the ASGI app + daily crons for `/api/cron/poll-new-leads` and `/api/cron/process-retries`).
+- [x] Initialize Python project (`requirements.txt`, `requirements-dev.txt`) with FastAPI, `uvicorn`, `gspread`, `httpx`, `pydantic-settings`, and `tzdata`.
+- [x] Create Vercel ASGI entrypoint (`api/index.py`) and `vercel.json` (Vercel Services `app` + `bridge` + daily cron for `/api/cron/poll-new-leads`).
 - [x] Create `.env.example` and `.gitignore` (ignore `.env`, `service_account.json`, `.venv`).
-- [x] Extend `app/config.py` with all new settings: Google Sheets (`GOOGLE_SHEETS_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON` or email + private key), Gemini, Fast2SMS, Twilio, ElevenLabs voice ID / TTS model, `VOICE_STREAM_WSS_URL`, `APP_BASE_URL`, `BRIDGE_SHARED_SECRET`, `CRON_SECRET`. `missing_keys()` reports pending credentials.
+- [x] Extend `app/config.py` with all core settings: Google Sheets (`GOOGLE_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON` or email + private key), Gemini, Fast2SMS, Twilio, ElevenLabs voice ID / TTS model, `VOICE_STREAM_WSS_URL`, `APP_BASE_URL`, `BRIDGE_SHARED_SECRET`, `CRON_SECRET`. `missing_keys()` reports pending credentials.
 - [x] Route wiring for `/api/new-lead`, `/api/fast2sms-webhook`, `/api/twilio-voice`, `/api/call-status`, `/api/cron/poll-new-leads`, and `/api/automation/leads` is covered by the catch-all ASGI entrypoint (`app/main.py`).
 
 ---
@@ -92,7 +92,7 @@ Generated from [ai_voice_whatsapp_automation_agent_blueprint.md](./ai_voice_what
 ---
 
 ## Phase 8: Testing, Deployment & Live Verification
-- [x] Add unit tests for `/api/new-lead`, `/api/fast2sms-webhook`, `/api/call-status`, Sheet schema/idempotency, Fast2SMS/Twilio clients, and the full lifecycle with fakes (`tests/test_automation.py`). Full suite: **24 passed** (new + legacy).
+- [x] Add unit tests for `/api/new-lead`, `/api/fast2sms-webhook`, `/api/call-status`, Sheet schema/idempotency, Fast2SMS/Twilio clients, dashboard, and the full lifecycle with fakes (`tests/test_automation.py`). Full suite: **17 passed**.
 - [x] Deploy FastAPI app to **Vercel** (production URL below; `/health` and `/api/automation/leads` verified).
 - [ ] Add all environment variables in Vercel (see `.env.example`).
 - [ ] Deploy Audio Bridge container to Cloud Run/Render.
@@ -111,7 +111,7 @@ Generated from [ai_voice_whatsapp_automation_agent_blueprint.md](./ai_voice_what
 - **Note:** Vercel Deployment Protection is enabled (a protection bypass was added for `vercel curl`); it may need to be disabled or bypassed so external Fast2SMS/Twilio webhooks can reach the endpoints.
 
 **Pending environment variables (Vercel):**
-`GOOGLE_SHEETS_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON` (or `GOOGLE_SERVICE_ACCOUNT_EMAIL` + `GOOGLE_PRIVATE_KEY`), `GEMINI_API_KEY`, `FAST2SMS_API_KEY`, `FAST2SMS_TEMPLATE_ID`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`, `VOICE_STREAM_WSS_URL`, `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `APP_BASE_URL`, `BRIDGE_SHARED_SECRET`, `CRON_SECRET`.
+`GOOGLE_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON` (or `GOOGLE_SERVICE_ACCOUNT_EMAIL` + `GOOGLE_PRIVATE_KEY`), `GEMINI_API_KEY`, `FAST2SMS_API_KEY`, `FAST2SMS_TEMPLATE_ID`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER`, `VOICE_STREAM_WSS_URL`, `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `APP_BASE_URL`, `BRIDGE_SHARED_SECRET`, `CRON_SECRET`.
 
 ---
 

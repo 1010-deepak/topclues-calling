@@ -105,7 +105,7 @@ An end-to-end automated lead engagement system that captures **Meta Leads** in *
 
 ```env
 # Google Sheets API
-GOOGLE_SHEETS_ID=your_spreadsheet_id
+GOOGLE_SHEET_ID=your_spreadsheet_id
 GOOGLE_SERVICE_ACCOUNT_EMAIL=your-service-account@project.iam.gserviceaccount.com
 GOOGLE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
 

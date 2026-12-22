@@ -1,6 +1,6 @@
 # API Keys & Environment Setup Guide
 
-Complete list of credentials required for the **Meta/Facebook Lead → Google Sheets → Fast2SMS WhatsApp → Twilio AI Voice Call → Gemini + ElevenLabs → Google Sheets write-back** system.
+Complete list of credentials required for the **Google Sheets → Fast2SMS WhatsApp → Twilio AI Voice Call → Gemini + ElevenLabs → Google Sheets write-back** system.
 
 > **Important:** Never commit `.env`, `service_account.json`, or real keys to Git. Add them locally in `.env` and in **Vercel → Project → Settings → Environment Variables** for production. The app boots with empty keys; services return `skipped_pending_credentials` until you add them.
 
@@ -10,7 +10,7 @@ Complete list of credentials required for the **Meta/Facebook Lead → Google Sh
 
 | # | Variable | Required? | Where to get it |
 | :- | :--- | :--- | :--- |
-| 1 | `GOOGLE_SHEETS_ID` | Required | Google Sheets URL |
+| 1 | `GOOGLE_SHEET_ID` | Required | Google Sheets URL |
 | 2 | `GOOGLE_SERVICE_ACCOUNT_JSON` (or `GOOGLE_SERVICE_ACCOUNT_EMAIL` + `GOOGLE_PRIVATE_KEY`) | Required | Google Cloud Console → Service Account |
 | 3 | `GEMINI_API_KEY` | Required | Google AI Studio |
 | 4 | `FAST2SMS_API_KEY` | Required | Fast2SMS Dashboard → Dev API |
@@ -26,16 +26,15 @@ Complete list of credentials required for the **Meta/Facebook Lead → Google Sh
 | 14 | `BRIDGE_SHARED_SECRET` | Recommended | Generate any long random string |
 | 15 | `CRON_SECRET` | Recommended | Generate any long random string |
 | 16 | `DASHBOARD_TOKEN` | Optional | Generate any long random string (protects `/dashboard` APIs) |
-| 17 | `MCP_AUTH_TOKEN` | Optional | Generate any long random string |
 
 ---
 
 ## 1. Google Cloud & Google Sheets
 
-### `GOOGLE_SHEETS_ID`
+### `GOOGLE_SHEET_ID`
 1. Create/open a Google Sheet with columns: `Timestamp | Name | Phone | Interest | Status | WA_Sent_At | Call_Duration_Sec | Intent | AI_Remark | Recording_URL`.
 2. Open the Sheet URL: `https://docs.google.com/spreadsheets/d/<THIS_IS_THE_SHEET_ID>/edit`.
-3. Copy the value between `/d/` and `/edit` into `GOOGLE_SHEETS_ID`.
+3. Copy the value between `/d/` and `/edit` into `GOOGLE_SHEET_ID`.
 4. If the Sheet already has these headers in row 1, the app uses them; otherwise it writes them automatically when the Sheet is empty.
 
 ### Service Account Credentials
@@ -145,7 +144,7 @@ Used by the companion audio bridge at `bridge/clients.py` to generate `ulaw_8000
 
 ### `APP_BASE_URL`
 - Your Vercel production domain, e.g. `https://topclues-calling.vercel.app`.
-- Used to build Twilio `StatusCallback` (`<APP_BASE_URL>/api/call-status`) and by the bridge to POST call transcripts back to `/api/call-status`.
+- Used to build Twilio `StatusCallback` (`<APP_BASE_URL>/api/call-status`). On Vercel, the bridge uses the injected `APP_INTERNAL_URL` binding first and falls back to `APP_BASE_URL` in containers.
 
 ### `BRIDGE_SHARED_SECRET`
 - Generate any long random string, e.g. PowerShell:
@@ -155,16 +154,13 @@ Used by the companion audio bridge at `bridge/clients.py` to generate `ulaw_8000
 - Set the same value in both Vercel env and the bridge container env. The bridge sends it as `X-Bridge-Token` on `/api/call-status` JSON posts.
 
 ### `CRON_SECRET`
-- Generate another random string. Used to protect `/api/cron/poll-new-leads` and `/api/cron/process-retries`.
+- Generate another random string. Used to protect `/api/cron/poll-new-leads`.
 - Call cron endpoints with header `Authorization: Bearer <CRON_SECRET>`.
 - Vercel Hobby cron runs daily (configured in `vercel.json`); for 1-minute polling use Google Apps Script `onChange` calling `POST /api/new-lead`, or an external scheduler (cron-job.org / Upstash QStash) hitting `/api/cron/poll-new-leads`.
 
 ### `DASHBOARD_TOKEN` (Optional)
 - If set, `GET /api/dashboard/*` and dashboard action endpoints require `Authorization: Bearer <DASHBOARD_TOKEN>`. The `/dashboard` UI prompts for this token and stores it in browser localStorage.
 - Leave empty to keep the dashboard APIs open (not recommended for public production with real lead data).
-
-### `MCP_AUTH_TOKEN` (Optional)
-- Only needed for the legacy `/mcp` endpoint used by ChatGPT/Claude connectors. Generate any random string and send `Authorization: Bearer <MCP_AUTH_TOKEN>`.
 
 ---
 
@@ -199,18 +195,7 @@ vercel curl https://topclues-calling.vercel.app/health
 
 ---
 
-## 8. Optional / Legacy Keys (Not Needed for the Fast2SMS Flow)
-
-These exist only for the older Meta Lead Ads → ElevenLabs Conversational AI → Wati stack:
-- `META_VERIFY_TOKEN`, `META_APP_SECRET`, `META_PAGE_ACCESS_TOKEN`
-- `ELEVENLABS_AGENT_ID`, `ELEVENLABS_AGENT_PHONE_NUMBER_ID`, `ELEVENLABS_WEBHOOK_SECRET`
-- `WATI_API_ENDPOINT`, `WATI_API_TOKEN`, `WATI_BROADCAST_NAME`, `WHATSAPP_TEMPLATE_QUALIFIED`, `WHATSAPP_TEMPLATE_CALLBACK`
-
-Ignore these unless you still use the legacy endpoints (`/webhooks/meta-leads`, `/webhooks/elevenlabs-post-call`, `/api/cron/process-retries`).
-
----
-
-## 9. Security Notes
+## 8. Security Notes
 - Do not commit `.env`, `service_account.json`, or keys. `.gitignore` already excludes `.env`, `.env.local`, `service_account.json`, and `.vercel/`.
 - If Vercel Deployment Protection is enabled, external webhooks (Fast2SMS/Twilio) may be blocked. Disable protection for the production deployment or configure a bypass for webhook paths.
 - Rotate keys immediately if any key is accidentally exposed.

@@ -275,7 +275,8 @@ def test_new_automation_endpoints_without_credentials():
     assert resp_leads.json()["configured"] is False
 
 
-def test_health_reports_fast2sms_and_twilio_pending_keys():
+def test_health_reports_fast2sms_and_twilio_pending_keys(monkeypatch):
+    monkeypatch.setattr("app.main.get_settings", lambda: Settings(_env_file=None))
     resp = client.get("/health")
     assert resp.status_code == 200
     pending = resp.json()["pending_api_keys"]
