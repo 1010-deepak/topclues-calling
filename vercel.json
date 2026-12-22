@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "builds": [
+    {
+      "src": "api/index.py",
+      "use": "@vercel/python"
+    }
+  ],
+  "routes": [
+    {
+      "src": "/(.*)",
+      "dest": "api/index.py"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/poll-new-leads",
+      "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/cron/process-retries",
+      "schedule": "0 4 * * *"
+    }
+  ]
+}
